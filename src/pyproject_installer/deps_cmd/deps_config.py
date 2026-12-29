@@ -385,19 +385,6 @@ class DepsSourcesConfig(DepsConfig):
                 None,
             )
 
-        def version_less_req(
-            req: requirements.Requirement,
-        ) -> requirements.Requirement:
-            """New requirement equal to req but without its version specifier
-
-            Lets two requirements that differ only in their specifier compare
-            and hash equal through Requirement's own __eq__/__hash__, instead of
-            rebuilding their identity from hand-picked fields.
-            """
-            versionless = requirements.Requirement(str(req))
-            versionless.specifier = specifiers.SpecifierSet()
-            return versionless
-
         total = 0
         updated = 0
         for srcname, source in self.iter_sources(srcnames):
@@ -434,7 +421,9 @@ class DepsSourcesConfig(DepsConfig):
                 # Reuse one version-less form per requirement instead of
                 # reparsing it for every membership test below.
                 versionless = {
-                    req: version_less_req(req) for req in new_deps | extra_deps
+                    # use copy.replace() with Python 3.13
+                    req: req.__replace__(specifier=specifiers.SpecifierSet())
+                    for req in new_deps | extra_deps
                 }
                 # A version-less form on both sides of the diff means the dep
                 # was both added and removed, so only its version changed; the
