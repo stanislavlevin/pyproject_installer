@@ -11,7 +11,7 @@ Currently there are no changes made on vendored packages.
 
 To verify changes if any:
 - packaging: https://github.com/pypa/packaging
-git diff 26.3:src/packaging @:src/pyproject_installer/_vendor/packaging
+git diff 26.4:src/packaging @:src/pyproject_installer/_vendor/packaging
 """
 
 import shutil
