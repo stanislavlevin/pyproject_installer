@@ -14,6 +14,7 @@ from ..errors import (
 )
 from ..lib import (
     is_pep508_requirement,
+    markers,
     requirements,
     specifiers,
     utils,
@@ -594,34 +595,27 @@ class DepsSourcesConfig(DepsConfig):
                 source["srctype"],
                 tuple(source.get("srcargs", ())),
             )
+            # pass None for packaging's default environment.
+            # a source's recorded extra takes precedence over --extra.
             source_env = collector.eval_env()
+            env = {"extra": extra} if extra is not None else None
+            if source_env:
+                env = (env or {}) | source_env
+            prepared_env = markers.prepare_environment(env)
+
             for req in source.get("deps", ()):
                 parsed_req = requirements.Requirement(req)
-
-                # evaluating markers
                 marker = parsed_req.marker
-                if marker is not None:
-                    # build an override mapping only when there is something
-                    # to override; pass None otherwise so the marker is
-                    # evaluated against packaging's default environment (its
-                    # documented contract for None). A source's recorded extra
-                    # (via eval_env) takes precedence over a command-line
-                    # --extra.
-                    env = None
-                    if extra is not None:
-                        env = {"extra": extra}
-
-                    if source_env:
-                        env = (env or {}) | source_env
-                    marker_res = marker.evaluate(env)
-                    if not marker_res:
-                        logger.debug(
-                            "Filtered out %s from %s: marker '%s' is false",
-                            parsed_req,
-                            srcname,
-                            marker,
-                        )
-                        continue
+                if marker is not None and not marker.evaluate_prepared(
+                    prepared_env,
+                ):
+                    logger.debug(
+                        "Filtered out %s from %s: marker '%s' is false",
+                        parsed_req,
+                        srcname,
+                        marker,
+                    )
+                    continue
 
                 # filtering
                 normalized_name = pep503_normalized_name(parsed_req.name)
